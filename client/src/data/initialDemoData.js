@@ -24,9 +24,9 @@ export const SPLIT_CATEGORIES = [
 export function createInitialDemoState() {
   return {
     user: {
-      name: 'Pratik',
-      email: 'pratik.sharma@moneyai.in',
-      avatarInitials: 'PS',
+      name: 'Demo User',
+      email: 'demo@moneyai.in',
+      avatarInitials: 'DU',
       hideBalance: false,
     },
     settings: {
@@ -55,7 +55,7 @@ export function createInitialDemoState() {
         isPrimary: false,
         createdAt: addDaysISO(-55),
         members: [
-          { id: 'fm-1', name: 'Pratik (You)', role: 'Owner', monthlyAllocation: 10000, spent: 4200, limit: 10000, category: 'Household & Bills' },
+          { id: 'fm-1', name: 'Demo User (You)', role: 'Owner', monthlyAllocation: 10000, spent: 4200, limit: 10000, category: 'Household & Bills' },
           { id: 'fm-2', name: 'Sunita (Mom)', role: 'Editor', monthlyAllocation: 8000, spent: 3900, limit: 8500, category: 'Groceries & Utilities' },
           { id: 'fm-3', name: 'Rohan (Brother)', role: 'Viewer', monthlyAllocation: 4000, spent: 2150, limit: 4000, category: 'Education & Transport' },
           { id: 'fm-4', name: 'Ananya (Sister)', role: 'Viewer', monthlyAllocation: 3000, spent: 1400, limit: 3500, category: 'Food & Commute' },
@@ -74,13 +74,13 @@ export function createInitialDemoState() {
         isPrimary: false,
         createdAt: addDaysISO(-25),
         collaborators: [
-          { id: 'c-1', name: 'Pratik', email: 'pratik@moneyai.in', role: 'Owner', contributed: 4000, pending: 0 },
+          { id: 'c-1', name: 'Demo User', email: 'demo@moneyai.in', role: 'Owner', contributed: 4000, pending: 0 },
           { id: 'c-2', name: 'Aarav Mehta', email: 'aarav.m@college.edu', role: 'Editor', contributed: 4000, pending: 0 },
           { id: 'c-3', name: 'Neha Verma', email: 'neha.v@college.edu', role: 'Editor', contributed: 4000, pending: 0 },
           { id: 'c-4', name: 'Kabir Joshi', email: 'kabir.j@college.edu', role: 'Viewer', contributed: 0, pending: 4000 },
         ],
         sharedExpenses: [
-          { id: 'se-1', title: 'Homestay Advance Booking', amount: 4500, paidBy: 'Pratik', date: addDaysISO(-6) },
+          { id: 'se-1', title: 'Homestay Advance Booking', amount: 4500, paidBy: 'Demo User', date: addDaysISO(-6) },
           { id: 'se-2', title: 'Train Tickets', amount: 2800, paidBy: 'Aarav Mehta', date: addDaysISO(-3) },
         ],
       },
@@ -93,13 +93,13 @@ export function createInitialDemoState() {
         isPrimary: false,
         createdAt: addDaysISO(-40),
         collaborators: [
-          { id: 'c-5', name: 'Pratik', email: 'pratik@moneyai.in', role: 'Owner', contributed: 3000, pending: 0 },
+          { id: 'c-5', name: 'Demo User', email: 'demo@moneyai.in', role: 'Owner', contributed: 3000, pending: 0 },
           { id: 'c-6', name: 'Siddharth Rao', email: 'sid.rao@work.in', role: 'Editor', contributed: 3000, pending: 0 },
           { id: 'c-7', name: 'Vikram Nair', email: 'vikram@work.in', role: 'Viewer', contributed: 2000, pending: 1000 },
         ],
         sharedExpenses: [
           { id: 'se-3', title: 'Cook & Maid Monthly Split', amount: 3600, paidBy: 'Siddharth Rao', date: addDaysISO(-4) },
-          { id: 'se-4', title: 'Water & Drinking Cans', amount: 850, paidBy: 'Pratik', date: addDaysISO(-2) },
+          { id: 'se-4', title: 'Water & Drinking Cans', amount: 850, paidBy: 'Demo User', date: addDaysISO(-2) },
         ],
       },
     ],
@@ -250,7 +250,7 @@ export function createInitialDemoState() {
     ],
     collaboratorActivity: [
       { id: 'ca-1', walletName: 'College Trip', actor: 'Aarav Mehta', action: 'Contributed ₹4,000 to trip pool', date: addDaysISO(-5) },
-      { id: 'ca-2', walletName: 'College Trip', actor: 'Pratik', action: 'Recorded Homestay Advance Booking (₹4,500)', date: addDaysISO(-6) },
+      { id: 'ca-2', walletName: 'College Trip', actor: 'Demo User', action: 'Recorded Homestay Advance Booking (₹4,500)', date: addDaysISO(-6) },
       { id: 'ca-3', walletName: 'Flat Expenses', actor: 'Siddharth Rao', action: 'Logged Cook & Maid Monthly Split (₹3,600)', date: addDaysISO(-4) },
     ],
     smartAllocation: {

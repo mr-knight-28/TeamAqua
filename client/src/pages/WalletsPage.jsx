@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Wallet,
   Home,
@@ -8,6 +8,8 @@ import {
   UserPlus,
   Receipt,
   IndianRupee,
+  History,
+  X,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { formatINR } from '../utils/formatters';
@@ -45,12 +47,57 @@ export default function WalletsPage({ onOpenAddWallet }) {
   const [contribWalletId, setContribWalletId] = useState(collaborativeWallets[0]?.id || '');
   const [contribMemberId, setContribMemberId] = useState('');
   const [contribAmount, setContribAmount] = useState('1500');
-  const [sharedTitle, setSharedTitle] = useState('');
+
+  // Record Shared Expense form (supports all wallets + 100-char reason + log history)
+  const [expenseWalletId, setExpenseWalletId] = useState(state.wallets[0]?.id || '');
+  const [sharedReason, setSharedReason] = useState('');
   const [sharedAmount, setSharedAmount] = useState('');
-  const [sharedCat, setSharedCat] = useState('Travel');
+  const [sharedCat, setSharedCat] = useState('Food');
+  const [sharedPaidBy, setSharedPaidBy] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyWalletFilter, setHistoryWalletFilter] = useState('all');
 
   const selectedCollab =
     collaborativeWallets.find((w) => w.id === contribWalletId) || collaborativeWallets[0];
+
+  const selectedExpenseWallet =
+    state.wallets.find((w) => w.id === expenseWalletId) || state.wallets[0];
+
+  const spenderOptions = useMemo(() => {
+    if (!selectedExpenseWallet) return [state.user.name];
+    const fromMembers = (selectedExpenseWallet.members || []).map((m) => m.name);
+    const fromCollabs = (selectedExpenseWallet.collaborators || []).map((c) => c.name);
+    const merged = Array.from(new Set([state.user.name, ...fromMembers, ...fromCollabs])).filter(Boolean);
+    return merged.length > 0 ? merged : [state.user.name];
+  }, [selectedExpenseWallet, state.user.name]);
+
+  const allExpenseLogs = useMemo(() => {
+    const logs = [];
+    state.wallets.forEach((w) => {
+      (w.sharedExpenses || []).forEach((se, idx) => {
+        logs.push({
+          ...se,
+          reason: se.reason || se.title,
+          walletId: w.id,
+          walletName: w.name,
+          walletType: w.type,
+          category: se.category || 'Shared',
+          _order: idx,
+        });
+      });
+    });
+    return logs.sort((a, b) => {
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : new Date(a.date || 0).getTime();
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : new Date(b.date || 0).getTime();
+      if (bTime !== aTime) return bTime - aTime;
+      return a._order - b._order;
+    });
+  }, [state.wallets]);
+
+  const filteredExpenseLogs = useMemo(() => {
+    if (historyWalletFilter === 'all') return allExpenseLogs;
+    return allExpenseLogs.filter((log) => log.walletId === historyWalletFilter);
+  }, [allExpenseLogs, historyWalletFilter]);
 
   return (
     <div className="space-y-6">
@@ -400,119 +447,287 @@ export default function WalletsPage({ onOpenAddWallet }) {
         </div>
 
         {/* Quick Contribution + Shared Expense actions */}
-        {selectedCollab && (
+        {(selectedCollab || selectedExpenseWallet) && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const targetMember =
-                  contribMemberId || selectedCollab.collaborators?.[0]?.id;
-                if (!targetMember) return;
-                recordContribution({
-                  walletId: selectedCollab.id,
-                  collaboratorId: targetMember,
-                  amount: contribAmount,
-                });
-              }}
-              className="rounded-xl bg-[#F0F9FF]/70 border border-[#BAE6FD] p-4 space-y-2.5"
-            >
-              <h4 className="text-xs font-bold text-[#002970] flex items-center gap-1.5">
-                <IndianRupee className="h-3.5 w-3.5 text-[#00B9F1]" /> Record Contribution
-              </h4>
-              <div className="grid grid-cols-3 gap-2">
-                <select
-                  value={selectedCollab.id}
-                  onChange={(e) => {
-                    setContribWalletId(e.target.value);
-                    setContribMemberId('');
-                  }}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                >
-                  {collaborativeWallets.map((w) => (
-                    <option key={w.id} value={w.id}>{w.name}</option>
-                  ))}
-                </select>
-                <select
-                  value={contribMemberId || selectedCollab.collaborators?.[0]?.id || ''}
-                  onChange={(e) => setContribMemberId(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                >
-                  {(selectedCollab.collaborators || []).map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min="50"
-                  required
-                  value={contribAmount}
-                  onChange={(e) => setContribAmount(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <button
-                type="submit"
-                className="rounded-lg bg-[#002970] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#001f57]"
+            {selectedCollab && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const targetMember =
+                    contribMemberId || selectedCollab.collaborators?.[0]?.id;
+                  if (!targetMember) return;
+                  recordContribution({
+                    walletId: selectedCollab.id,
+                    collaboratorId: targetMember,
+                    amount: contribAmount,
+                  });
+                }}
+                className="rounded-xl bg-[#F0F9FF]/70 border border-[#BAE6FD] p-4 space-y-2.5"
               >
-                Add Contribution
-              </button>
-            </form>
+                <h4 className="text-xs font-bold text-[#002970] flex items-center gap-1.5">
+                  <IndianRupee className="h-3.5 w-3.5 text-[#00B9F1]" /> Record Contribution
+                </h4>
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    value={selectedCollab.id}
+                    onChange={(e) => {
+                      setContribWalletId(e.target.value);
+                      setContribMemberId('');
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {collaborativeWallets.map((w) => (
+                      <option key={w.id} value={w.id}>{w.name}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={contribMemberId || selectedCollab.collaborators?.[0]?.id || ''}
+                    onChange={(e) => setContribMemberId(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {(selectedCollab.collaborators || []).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="50"
+                    required
+                    value={contribAmount}
+                    onChange={(e) => setContribAmount(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#002970] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#001f57]"
+                >
+                  Add Contribution
+                </button>
+              </form>
+            )}
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!sharedTitle.trim() || !sharedAmount) return;
-                recordSharedExpense({
-                  walletId: selectedCollab.id,
-                  title: sharedTitle,
-                  amount: sharedAmount,
-                  paidBy: state.user.name,
-                  category: sharedCat,
-                });
-                setSharedTitle('');
-                setSharedAmount('');
-              }}
-              className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5"
-            >
-              <h4 className="text-xs font-bold text-[#102A43]">Record Shared Expense</h4>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  required
-                  placeholder="Expense title"
-                  value={sharedTitle}
-                  onChange={(e) => setSharedTitle(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  min="10"
-                  required
-                  placeholder="Amount ₹"
-                  value={sharedAmount}
-                  onChange={(e) => setSharedAmount(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <select
-                  value={sharedCat}
-                  onChange={(e) => setSharedCat(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="submit"
-                className="rounded-lg bg-[#00B9F1] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#00a2d4]"
+            {selectedExpenseWallet && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const cleanReason = sharedReason.trim().slice(0, 100);
+                  if (!cleanReason || !sharedAmount) return;
+                  recordSharedExpense({
+                    walletId: selectedExpenseWallet.id,
+                    reason: cleanReason,
+                    amount: sharedAmount,
+                    paidBy: sharedPaidBy || state.user.name,
+                    category: sharedCat,
+                  });
+                  setSharedReason('');
+                  setSharedAmount('');
+                }}
+                className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5"
               >
-                Log Shared Expense
-              </button>
-            </form>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-[#102A43]">Record Shared Expense</h4>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#002970] hover:border-[#00B9F1] hover:text-[#00B9F1] transition"
+                  >
+                    <History className="h-3 w-3" />
+                    View History ({allExpenseLogs.length})
+                  </button>
+                </div>
+
+                <div className={`grid gap-2 ${spenderOptions.length > 1 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+                  <select
+                    aria-label="Select wallet"
+                    value={selectedExpenseWallet.id}
+                    onChange={(e) => {
+                      setExpenseWalletId(e.target.value);
+                      setSharedPaidBy('');
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {state.wallets.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name} ({w.type})
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    placeholder="Amount ₹"
+                    value={sharedAmount}
+                    onChange={(e) => setSharedAmount(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs tabular-nums"
+                  />
+
+                  <select
+                    aria-label="Category"
+                    value={sharedCat}
+                    onChange={(e) => setSharedCat(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+
+                  {spenderOptions.length > 1 && (
+                    <select
+                      aria-label="Spent by"
+                      value={sharedPaidBy || state.user.name}
+                      onChange={(e) => setSharedPaidBy(e.target.value)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    >
+                      {spenderOptions.map((person) => (
+                        <option key={person} value={person}>{person}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] font-medium text-slate-500">
+                      Reason for spending
+                    </label>
+                    <span
+                      className={`text-[11px] font-semibold tabular-nums ${
+                        sharedReason.length >= 100
+                          ? 'text-red-600'
+                          : sharedReason.length >= 85
+                          ? 'text-amber-600'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {sharedReason.length}/100
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    placeholder="Reason (e.g. for food, groceries, commute, etc.)"
+                    value={sharedReason}
+                    onChange={(e) => setSharedReason(e.target.value.slice(0, 100))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#00B9F1] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#00a2d4]"
+                  >
+                    Log Shared Expense
+                  </button>
+                  <span className="text-[11px] text-slate-400">
+                    Deducts from {selectedExpenseWallet.name}
+                  </span>
+                </div>
+              </form>
+            )}
           </div>
         )}
       </section>
+
+      {/* Expense Log History Modal */}
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[85vh]">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F9FF] text-[#00B9F1]">
+                  <History className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#102A43]">Expense Log History</h3>
+                  <p className="text-xs text-slate-500">
+                    See what everyone spent wallet funds on across all wallets
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Close expense log history"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <select
+                aria-label="Filter logs by wallet"
+                value={historyWalletFilter}
+                onChange={(e) => setHistoryWalletFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#102A43]"
+              >
+                <option value="all">All Wallets ({allExpenseLogs.length})</option>
+                {state.wallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({(w.sharedExpenses || []).length})
+                  </option>
+                ))}
+              </select>
+
+              <div className="text-xs text-slate-500">
+                Total logged:{' '}
+                <strong className="text-[#002970] tabular-nums">
+                  {formatINR(
+                    filteredExpenseLogs.reduce((sum, l) => sum + Number(l.amount || 0), 0),
+                    hidden
+                  )}
+                </strong>
+              </div>
+            </div>
+
+            <div className="mt-3 flex-1 overflow-y-auto space-y-2 pr-1">
+              {filteredExpenseLogs.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-400">
+                  No logged expenses for this wallet yet.
+                </div>
+              ) : (
+                filteredExpenseLogs.map((log) => (
+                  <div
+                    key={`${log.walletId}-${log.id}`}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-xs font-bold text-[#102A43] break-words">
+                        {log.reason}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                        <span className="rounded-md bg-[#F0F9FF] border border-[#BAE6FD] px-1.5 py-0.5 font-semibold text-[#002970]">
+                          {log.walletName}
+                        </span>
+                        <span>
+                          Used by <strong className="text-slate-700">{log.paidBy}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>{log.category}</span>
+                        {log.date && (
+                          <>
+                            <span>•</span>
+                            <span>{log.date}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold text-[#002970] tabular-nums">
+                      {formatINR(log.amount, hidden)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmModal
         open={Boolean(walletToDelete)}

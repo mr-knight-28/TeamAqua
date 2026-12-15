@@ -15,7 +15,7 @@ export default function SettingsPage() {
 
   const handleSave = (e) => {
     e.preventDefault();
-    updateUserProfile({ name: name.trim() || 'Pratik' });
+    updateUserProfile({ name: name.trim() || 'Demo User' });
     updateSettings({
       lowBalanceThreshold: Math.max(0, Number(threshold) || 200),
       emergencyReserveTarget: Math.max(1000, Number(reserveTarget) || 15000),
@@ -135,7 +135,7 @@ export default function SettingsPage() {
         <div>
           <h3 className="text-sm font-bold text-red-700">Reset Demo Data</h3>
           <p className="text-xs text-slate-500">
-            Restores LocalStorage back to Pratik&apos;s initial hackathon dataset.
+            Restores LocalStorage back to the initial MoneyAI hackathon dataset.
           </p>
         </div>
         <button

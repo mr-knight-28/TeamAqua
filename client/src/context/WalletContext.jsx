@@ -13,13 +13,63 @@ const STORAGE_KEY = 'moneyai_smartwallet_state_v1';
 
 const WalletContext = createContext(null);
 
+function migrateLegacyDemoUser(parsed) {
+  const isLegacyUser =
+    parsed?.user?.name === 'Pratik' ||
+    parsed?.user?.email === 'pratik.sharma@moneyai.in';
+  if (!isLegacyUser) return parsed;
+
+  return {
+    ...parsed,
+    user: {
+      ...parsed.user,
+      name: parsed.user.name === 'Pratik' ? 'Demo User' : parsed.user.name,
+      email:
+        parsed.user.email === 'pratik.sharma@moneyai.in'
+          ? 'demo@moneyai.in'
+          : parsed.user.email,
+      avatarInitials:
+        parsed.user.avatarInitials === 'PS' ? 'DU' : parsed.user.avatarInitials,
+    },
+    wallets: parsed.wallets.map((w) => ({
+      ...w,
+      members: Array.isArray(w.members)
+        ? w.members.map((m) =>
+            m.name === 'Pratik (You)' ? { ...m, name: 'Demo User (You)' } : m
+          )
+        : w.members,
+      collaborators: Array.isArray(w.collaborators)
+        ? w.collaborators.map((c) =>
+            c.name === 'Pratik'
+              ? {
+                  ...c,
+                  name: 'Demo User',
+                  email: c.email === 'pratik@moneyai.in' ? 'demo@moneyai.in' : c.email,
+                }
+              : c
+          )
+        : w.collaborators,
+      sharedExpenses: Array.isArray(w.sharedExpenses)
+        ? w.sharedExpenses.map((se) =>
+            se.paidBy === 'Pratik' ? { ...se, paidBy: 'Demo User' } : se
+          )
+        : w.sharedExpenses,
+    })),
+    collaboratorActivity: Array.isArray(parsed.collaboratorActivity)
+      ? parsed.collaboratorActivity.map((a) =>
+          a.actor === 'Pratik' ? { ...a, actor: 'Demo User' } : a
+        )
+      : parsed.collaboratorActivity,
+  };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialDemoState();
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.wallets)) return createInitialDemoState();
-    return parsed;
+    return migrateLegacyDemoUser(parsed);
   } catch {
     return createInitialDemoState();
   }
@@ -675,8 +725,13 @@ export function WalletProvider({ children }) {
 
   const recordFamilyExpense = ({ memberId, title, amount, category }) => {
     if (!familyWallet) return;
+    const cleanReason = String(title || '').trim().slice(0, 100);
+    if (!cleanReason) return;
     const numAmount = Math.max(1, Number(amount) || 0);
     const today = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
+    const member = (familyWallet.members || []).find((m) => m.id === memberId);
+    const spenderName = member?.name || state.user.name;
     setState((prev) => ({
       ...prev,
       wallets: prev.wallets.map((w) => {
@@ -687,12 +742,25 @@ export function WalletProvider({ children }) {
           members: (w.members || []).map((m) =>
             m.id === memberId ? { ...m, spent: m.spent + numAmount } : m
           ),
+          sharedExpenses: [
+            {
+              id: `se-${Date.now()}`,
+              title: cleanReason,
+              reason: cleanReason,
+              amount: numAmount,
+              paidBy: spenderName,
+              category: category || 'Food',
+              date: today,
+              createdAt: nowIso,
+            },
+            ...(w.sharedExpenses || []),
+          ],
         };
       }),
       transactions: [
         {
           id: `tx-${Date.now()}`,
-          title: `${title} (Family)`,
+          title: `${cleanReason} (Family)`,
           category: category || 'Food',
           date: today,
           walletId: familyWallet.id,
@@ -877,11 +945,15 @@ export function WalletProvider({ children }) {
     notify(`Recorded ₹${numAmount.toLocaleString('en-IN')} contribution from ${col.name}.`, 'success');
   };
 
-  const recordSharedExpense = ({ walletId, title, amount, paidBy, category }) => {
-    const numAmount = Math.max(10, Number(amount) || 0);
+  const recordSharedExpense = ({ walletId, title, reason, amount, paidBy, category }) => {
+    const cleanReason = String(reason ?? title ?? '').trim().slice(0, 100);
+    if (!cleanReason) return;
+    const numAmount = Math.max(1, Number(amount) || 0);
     const wallet = state.wallets.find((w) => w.id === walletId);
     if (!wallet) return;
     const today = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
+    const spender = String(paidBy || state.user.name).trim() || state.user.name;
     setState((prev) => ({
       ...prev,
       wallets: prev.wallets.map((w) =>
@@ -890,7 +962,16 @@ export function WalletProvider({ children }) {
               ...w,
               balance: Math.max(0, w.balance - numAmount),
               sharedExpenses: [
-                { id: `se-${Date.now()}`, title: title.trim(), amount: numAmount, paidBy: paidBy || state.user.name, date: today },
+                {
+                  id: `se-${Date.now()}`,
+                  title: cleanReason,
+                  reason: cleanReason,
+                  amount: numAmount,
+                  paidBy: spender,
+                  category: category || 'Others',
+                  date: today,
+                  createdAt: nowIso,
+                },
                 ...(w.sharedExpenses || []),
               ],
             }
@@ -899,7 +980,7 @@ export function WalletProvider({ children }) {
       transactions: [
         {
           id: `tx-${Date.now()}`,
-          title: title.trim(),
+          title: cleanReason,
           category: category || 'Others',
           date: today,
           walletId,
@@ -912,14 +993,14 @@ export function WalletProvider({ children }) {
         {
           id: `ca-${Date.now()}`,
           walletName: wallet.name,
-          actor: paidBy || state.user.name,
-          action: `Logged shared expense "${title.trim()}" (₹${numAmount.toLocaleString('en-IN')})`,
+          actor: spender,
+          action: `Logged expense "${cleanReason}" (₹${numAmount.toLocaleString('en-IN')})`,
           date: today,
         },
         ...prev.collaboratorActivity,
       ],
     }));
-    notify(`Recorded shared expense "${title.trim()}" (₹${numAmount.toLocaleString('en-IN')}).`, 'success');
+    notify(`Logged expense "${cleanReason}" (₹${numAmount.toLocaleString('en-IN')}) in ${wallet.name}.`, 'success');
   };
 
   const updateSettings = (updates) => {
@@ -931,10 +1012,20 @@ export function WalletProvider({ children }) {
   };
 
   const updateUserProfile = (updates) => {
-    setState((prev) => ({
-      ...prev,
-      user: { ...prev.user, ...updates },
-    }));
+    setState((prev) => {
+      const nextUser = { ...prev.user, ...updates };
+      if (updates.name && !updates.avatarInitials) {
+        const words = updates.name.trim().split(/\s+/).filter(Boolean);
+        nextUser.avatarInitials =
+          words.length >= 2
+            ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+            : updates.name.trim().slice(0, 2).toUpperCase() || 'DU';
+      }
+      return {
+        ...prev,
+        user: nextUser,
+      };
+    });
     notify('Profile updated.', 'success');
   };
 

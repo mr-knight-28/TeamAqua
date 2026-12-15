@@ -10,7 +10,7 @@ import {
 const INITIAL_MESSAGE = {
   id: 'welcome-1',
   sender: 'aquaman',
-  text: "Hi Pratik! I'm **AQUAMAN**, your MoneyAI financial companion. I track your wallets, bills, splits, and statistical spend forecasts in real time. Ask me anything!",
+  text: "Hi there! I'm **AQUAMAN**, your MoneyAI financial companion. I track your wallets, bills, splits, and statistical spend forecasts in real time. Ask me anything!",
 };
 
 function renderFormattedText(text) {
