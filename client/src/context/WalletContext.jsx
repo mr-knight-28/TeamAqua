@@ -232,10 +232,65 @@ export function WalletProvider({ children }) {
         tone: 'info',
       });
     }
-    return items;
-  }, [unpaidBills, reloadPrediction, state.pendingInvites.length]);
+    const dismissed = new Set(state.dismissedNotificationKeys || []);
+    return items
+      .map((item) => ({ ...item, key: `${item.id}:${item.title}` }))
+      .filter((item) => !dismissed.has(item.key));
+  }, [
+    unpaidBills,
+    reloadPrediction,
+    state.pendingInvites.length,
+    state.dismissedNotificationKeys,
+  ]);
+
+  const unreadNotificationCount = useMemo(() => {
+    const seen = new Set(state.seenNotificationKeys || []);
+    return notifications.filter((n) => !seen.has(n.key)).length;
+  }, [notifications, state.seenNotificationKeys]);
 
   // Actions
+  const markNotificationsSeen = () => {
+    if (notifications.length === 0) return;
+    setState((prev) => {
+      const seen = new Set(prev.seenNotificationKeys || []);
+      notifications.forEach((n) => seen.add(n.key));
+      return {
+        ...prev,
+        seenNotificationKeys: Array.from(seen),
+      };
+    });
+  };
+
+  const dismissNotification = (key) => {
+    setState((prev) => {
+      const dismissed = new Set(prev.dismissedNotificationKeys || []);
+      const seen = new Set(prev.seenNotificationKeys || []);
+      dismissed.add(key);
+      seen.add(key);
+      return {
+        ...prev,
+        dismissedNotificationKeys: Array.from(dismissed),
+        seenNotificationKeys: Array.from(seen),
+      };
+    });
+  };
+
+  const clearNotifications = () => {
+    if (notifications.length === 0) return;
+    setState((prev) => {
+      const dismissed = new Set(prev.dismissedNotificationKeys || []);
+      const seen = new Set(prev.seenNotificationKeys || []);
+      notifications.forEach((n) => {
+        dismissed.add(n.key);
+        seen.add(n.key);
+      });
+      return {
+        ...prev,
+        dismissedNotificationKeys: Array.from(dismissed),
+        seenNotificationKeys: Array.from(seen),
+      };
+    });
+  };
   const toggleHideBalance = () => {
     setState((prev) => ({
       ...prev,
@@ -1053,6 +1108,10 @@ export function WalletProvider({ children }) {
     detectedRecurring,
     smartAllocationBuckets,
     notifications,
+    unreadNotificationCount,
+    markNotificationsSeen,
+    dismissNotification,
+    clearNotifications,
     notify,
     toggleHideBalance,
     addWallet,

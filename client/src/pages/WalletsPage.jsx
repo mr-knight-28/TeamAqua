@@ -14,7 +14,6 @@ import {
 import { useWallet } from '../context/WalletContext';
 import { formatINR } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
-import { CATEGORIES } from '../data/initialDemoData';
 
 export default function WalletsPage({ onOpenAddWallet }) {
   const {
@@ -52,7 +51,6 @@ export default function WalletsPage({ onOpenAddWallet }) {
   const [expenseWalletId, setExpenseWalletId] = useState(state.wallets[0]?.id || '');
   const [sharedReason, setSharedReason] = useState('');
   const [sharedAmount, setSharedAmount] = useState('');
-  const [sharedCat, setSharedCat] = useState('Food');
   const [sharedPaidBy, setSharedPaidBy] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyWalletFilter, setHistoryWalletFilter] = useState('all');
@@ -518,7 +516,6 @@ export default function WalletsPage({ onOpenAddWallet }) {
                     reason: cleanReason,
                     amount: sharedAmount,
                     paidBy: sharedPaidBy || state.user.name,
-                    category: sharedCat,
                   });
                   setSharedReason('');
                   setSharedAmount('');
@@ -537,7 +534,7 @@ export default function WalletsPage({ onOpenAddWallet }) {
                   </button>
                 </div>
 
-                <div className={`grid gap-2 ${spenderOptions.length > 1 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+                <div className={`grid gap-2 ${spenderOptions.length > 1 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`}>
                   <select
                     aria-label="Select wallet"
                     value={selectedExpenseWallet.id}
@@ -563,17 +560,6 @@ export default function WalletsPage({ onOpenAddWallet }) {
                     onChange={(e) => setSharedAmount(e.target.value)}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs tabular-nums"
                   />
-
-                  <select
-                    aria-label="Category"
-                    value={sharedCat}
-                    onChange={(e) => setSharedCat(e.target.value)}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
 
                   {spenderOptions.length > 1 && (
                     <select

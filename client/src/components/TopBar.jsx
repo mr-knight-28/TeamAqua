@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
-import { Bell, Menu, PlusCircle, ShieldCheck, Calendar } from 'lucide-react';
+import { Bell, Menu, PlusCircle, ShieldCheck, Calendar, X } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { getGreeting } from '../utils/formatters';
 
 export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
-  const { state, notifications } = useWallet();
+  const {
+    state,
+    notifications,
+    unreadNotificationCount,
+    markNotificationsSeen,
+    dismissNotification,
+    clearNotifications,
+  } = useWallet();
   const [notifOpen, setNotifOpen] = useState(false);
 
   const todayFormatted = new Date().toLocaleDateString('en-IN', {
@@ -59,14 +66,20 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
           {/* Notification Popover */}
           <div className="relative">
             <button
-              onClick={() => setNotifOpen((v) => !v)}
+              onClick={() => {
+                const nextOpen = !notifOpen;
+                setNotifOpen(nextOpen);
+                if (nextOpen && unreadNotificationCount > 0) {
+                  markNotificationsSeen();
+                }
+              }}
               className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
-              {notifications.length > 0 && (
+              {unreadNotificationCount > 0 && (
                 <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#00B9F1] text-[10px] font-bold text-white">
-                  {notifications.length}
+                  {unreadNotificationCount}
                 </span>
               )}
             </button>
@@ -78,16 +91,28 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
                   onClick={() => setNotifOpen(false)}
                 />
                 <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white shadow-xl border border-slate-100 p-3 z-20">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                     <span className="text-xs font-bold text-[#002970]">
                       SmartWallet Alerts ({notifications.length})
                     </span>
-                    <button
-                      onClick={() => setNotifOpen(false)}
-                      className="text-[11px] font-semibold text-[#00B9F1]"
-                    >
-                      Close
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={clearNotifications}
+                          className="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-[11px] font-semibold text-[#00B9F1]"
+                      >
+                        Close
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-2 max-h-64 overflow-y-auto space-y-2">
                     {notifications.length === 0 ? (
@@ -97,8 +122,8 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
                     ) : (
                       notifications.map((n) => (
                         <div
-                          key={n.id}
-                          className={`rounded-xl p-2.5 text-xs border ${
+                          key={n.key || n.id}
+                          className={`rounded-xl p-2.5 text-xs border flex items-start justify-between gap-2 ${
                             n.tone === 'danger'
                               ? 'bg-red-50/70 border-red-100 text-red-900'
                               : n.tone === 'warning'
@@ -106,8 +131,19 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
                               : 'bg-[#F0F9FF] border-[#BAE6FD] text-[#002970]'
                           }`}
                         >
-                          <p className="font-semibold">{n.title}</p>
-                          <p className="mt-0.5 opacity-85">{n.description}</p>
+                          <div className="min-w-0">
+                            <p className="font-semibold">{n.title}</p>
+                            <p className="mt-0.5 opacity-85">{n.description}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => dismissNotification(n.key)}
+                            className="shrink-0 rounded-md p-0.5 opacity-60 hover:opacity-100 hover:bg-black/5 transition"
+                            aria-label={`Dismiss ${n.title}`}
+                            title="Dismiss"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       ))
                     )}
