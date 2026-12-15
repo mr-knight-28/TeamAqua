@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bell, Menu, PlusCircle, ShieldCheck, Calendar, X } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { getGreeting } from '../utils/formatters';
@@ -13,6 +13,28 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
     clearNotifications,
   } = useWallet();
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifContainerRef = useRef(null);
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+
+    const handleOutsidePointerDown = (event) => {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(event.target)) {
+        setNotifOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [notifOpen]);
 
   const todayFormatted = new Date().toLocaleDateString('en-IN', {
     weekday: 'short',
@@ -64,7 +86,7 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
           </button>
 
           {/* Notification Popover */}
-          <div className="relative">
+          <div ref={notifContainerRef} className="relative">
             <button
               onClick={() => {
                 const nextOpen = !notifOpen;
@@ -85,12 +107,7 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
             </button>
 
             {notifOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setNotifOpen(false)}
-                />
-                <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white shadow-xl border border-slate-100 p-3 z-20">
+              <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white shadow-xl border border-slate-100 p-3 z-30">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                     <span className="text-xs font-bold text-[#002970]">
                       SmartWallet Alerts ({notifications.length})
@@ -149,7 +166,6 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
                     )}
                   </div>
                 </div>
-              </>
             )}
           </div>
 
