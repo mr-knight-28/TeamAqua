@@ -35,7 +35,6 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
     personalWallet,
     totalAllocatedSplits,
     upcomingCommitmentsTotal,
-    spendability,
     toggleHideBalance,
   } = useWallet();
 
@@ -141,11 +140,6 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
                     }`}
                   />
                   <span>{label}</span>
-                  {label === 'Dashboard' && (
-                    <span className="ml-auto rounded-full bg-[#F0F9FF] px-2 py-0.5 text-[10px] font-bold text-[#00B9F1] tabular-nums">
-                      {formatINR(spendability.safeToSpend, hidden)}
-                    </span>
-                  )}
                 </>
               )}
             </NavLink>
