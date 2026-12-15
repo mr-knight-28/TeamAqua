@@ -1,6 +1,5 @@
 # TeamAqua — MoneyAI (SmartWallet AI)
 
-> **Paytm Hackathon, We Win These**  
 > **Tagline:** *Your money has a plan before you spend it.*
 
 **MoneyAI (SmartWallet AI)** is an AI-powered predictive financial management ecosystem that transforms a traditional digital wallet into an intelligent money-management companion. Instead of only showing a raw wallet balance, MoneyAI helps users understand their spending habits, reserve funds for upcoming bills, protect emergency savings, manage shared family and collaborative finances, and see how much they can **safely spend today**.
