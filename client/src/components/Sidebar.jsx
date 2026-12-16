@@ -13,12 +13,14 @@ import {
   Eye,
   EyeOff,
   X,
+  QrCode,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { formatINR } from '../utils/formatters';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/scan-pay', label: 'Scan & Pay', icon: QrCode },
   { to: '/wallets', label: 'My Wallets', icon: Wallet },
   { to: '/splits', label: 'Money Split', icon: Layers },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },

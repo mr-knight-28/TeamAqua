@@ -19,6 +19,7 @@ import GoalsPage from './pages/GoalsPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import CollaboratorsPage from './pages/CollaboratorsPage';
 import SettingsPage from './pages/SettingsPage';
+import ScanPayPage from './pages/ScanPayPage';
 
 function AppShell() {
   const { toast, reloadPrediction } = useWallet();
@@ -70,6 +71,7 @@ function AppShell() {
             <Route path="/goals" element={<GoalsPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/collaborators" element={<CollaboratorsPage />} />
+            <Route path="/scan-pay" element={<ScanPayPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

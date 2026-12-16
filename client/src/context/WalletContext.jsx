@@ -1302,6 +1302,124 @@ export function WalletProvider({ children }) {
     notify(`Logged expense "${cleanReason}" (₹${numAmount.toLocaleString('en-IN')}) in ${wallet.name}.`, 'success');
   };
 
+  const payViaQr = ({
+    walletId,
+    merchantName,
+    upiId = '',
+    amount,
+    note = '',
+    category = 'Others',
+    actorName = '',
+    memberId = '',
+  }) => {
+    const numAmount = Math.max(0, Number(amount) || 0);
+    const wallet = state.wallets.find((w) => w.id === walletId);
+    if (!wallet) return { success: false, error: 'Selected wallet not found.' };
+    if (numAmount <= 0) return { success: false, error: 'Enter a valid payment amount.' };
+    if (numAmount > wallet.balance) {
+      notify(`Insufficient balance in ${wallet.name}.`, 'warning');
+      return { success: false, error: `Insufficient balance in ${wallet.name}.` };
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
+    const cleanMerchant = String(merchantName || 'QR Merchant').trim();
+    const cleanNote = String(note || '').trim().slice(0, 100);
+    const txTitle = cleanNote ? `${cleanMerchant} — ${cleanNote}` : `QR Pay: ${cleanMerchant}`;
+    const txnId = `QR${Date.now().toString().slice(-8)}`;
+
+    let resolvedActor = String(actorName || state.user.name).trim() || state.user.name;
+    if (wallet.type === 'Family' && memberId) {
+      const fam = (wallet.members || []).find((m) => m.id === memberId);
+      if (fam) resolvedActor = fam.name;
+    }
+
+    const newBalance = Math.max(0, wallet.balance - numAmount);
+
+    setState((prev) => ({
+      ...prev,
+      wallets: prev.wallets.map((w) => {
+        if (w.id !== walletId) return w;
+
+        const nextSharedExpense =
+          w.type === 'Family' || w.type === 'Collaborative'
+            ? [
+                {
+                  id: `se-${Date.now()}`,
+                  title: txTitle,
+                  reason: txTitle,
+                  amount: numAmount,
+                  paidBy: resolvedActor,
+                  category,
+                  date: today,
+                  createdAt: nowIso,
+                },
+                ...(w.sharedExpenses || []),
+              ]
+            : w.sharedExpenses;
+
+        const nextMembers =
+          w.type === 'Family'
+            ? (w.members || []).map((m, idx) => {
+                const match = memberId ? m.id === memberId : idx === 0;
+                return match ? { ...m, spent: (m.spent || 0) + numAmount } : m;
+              })
+            : w.members;
+
+        return {
+          ...w,
+          balance: newBalance,
+          ...(nextMembers ? { members: nextMembers } : {}),
+          ...(nextSharedExpense ? { sharedExpenses: nextSharedExpense } : {}),
+        };
+      }),
+      transactions: [
+        {
+          id: `tx-${Date.now()}`,
+          title: txTitle,
+          category,
+          date: today,
+          createdAt: nowIso,
+          walletId,
+          amount: numAmount,
+          type: 'expense',
+          source: 'QR Payment',
+          actor: resolvedActor,
+          upiId: upiId.trim(),
+        },
+        ...prev.transactions,
+      ],
+      ...(wallet.type === 'Collaborative'
+        ? {
+            collaboratorActivity: [
+              {
+                id: `ca-${Date.now()}`,
+                walletName: wallet.name,
+                actor: resolvedActor,
+                action: `Paid ${cleanMerchant} (₹${numAmount.toLocaleString('en-IN')}) via QR`,
+                date: today,
+              },
+              ...prev.collaboratorActivity,
+            ],
+          }
+        : {}),
+    }));
+
+    notify(
+      `Paid ₹${numAmount.toLocaleString('en-IN')} to ${cleanMerchant} from ${wallet.name}.`,
+      'success'
+    );
+    return {
+      success: true,
+      txnId,
+      walletName: wallet.name,
+      newBalance,
+      amount: numAmount,
+      merchantName: cleanMerchant,
+      upiId,
+    };
+  };
+
   const updateSettings = (updates) => {
     setState((prev) => ({
       ...prev,
@@ -1451,6 +1569,7 @@ export function WalletProvider({ children }) {
     updateCollaboratorRole,
     recordContribution,
     recordSharedExpense,
+    payViaQr,
     updateSettings,
     updateUserProfile,
     resetDemoData,

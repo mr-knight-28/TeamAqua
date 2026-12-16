@@ -5,6 +5,7 @@ import { useWallet } from '../context/WalletContext';
 import {
   SUGGESTED_QUESTIONS,
   generateAquamanReply,
+  isGroqConfigured,
 } from '../services/aiAssistantService';
 
 const INITIAL_MESSAGE = {
@@ -89,28 +90,34 @@ export default function AquamanChat({ externalPrompt, onConsumedExternalPrompt }
     setInput('');
     setTyping(true);
 
-    setTimeout(async () => {
-      const reply = await generateAquamanReply(trimmed, {
-        personalWallet: walletCtx.personalWallet,
-        familyWallet: walletCtx.familyWallet,
-        collaborativeWallets: walletCtx.collaborativeWallets,
-        wallets: walletCtx.state.wallets,
-        splits: walletCtx.state.splits,
-        bills: walletCtx.state.bills,
-        goals: walletCtx.state.goals,
-        transactions: walletCtx.state.transactions,
-        spendability: walletCtx.spendability,
-        reloadPrediction: walletCtx.reloadPrediction,
-        emergencyReserve: walletCtx.emergencyReserve,
-        settings: walletCtx.state.settings,
-      });
+    try {
+      const reply = await generateAquamanReply(
+        trimmed,
+        {
+          userName: walletCtx.state.user.name,
+          personalWallet: walletCtx.personalWallet,
+          familyWallet: walletCtx.familyWallet,
+          collaborativeWallets: walletCtx.collaborativeWallets,
+          wallets: walletCtx.state.wallets,
+          splits: walletCtx.state.splits,
+          bills: walletCtx.state.bills,
+          goals: walletCtx.state.goals,
+          transactions: walletCtx.state.transactions,
+          spendability: walletCtx.spendability,
+          reloadPrediction: walletCtx.reloadPrediction,
+          emergencyReserve: walletCtx.emergencyReserve,
+          settings: walletCtx.state.settings,
+        },
+        messages
+      );
 
       setMessages((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, sender: 'aquaman', text: reply },
       ]);
+    } finally {
       setTyping(false);
-    }, 420);
+    }
   };
 
   useEffect(() => {
@@ -133,7 +140,18 @@ export default function AquamanChat({ externalPrompt, onConsumedExternalPrompt }
                 <Bot className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold tracking-wide">AQUAMAN</h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-extrabold tracking-wide">AQUAMAN</h3>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                      isGroqConfigured()
+                        ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/30'
+                        : 'bg-white/15 text-sky-100'
+                    }`}
+                  >
+                    {isGroqConfigured() ? 'Groq LLM' : 'Local Engine'}
+                  </span>
+                </div>
                 <p className="text-[11px] text-sky-200">Your AI Financial Companion</p>
               </div>
             </div>

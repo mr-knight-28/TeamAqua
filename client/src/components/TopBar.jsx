@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Menu, PlusCircle, ShieldCheck, Calendar, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Menu, PlusCircle, ShieldCheck, Calendar, X, QrCode } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { getGreeting } from '../utils/formatters';
 
@@ -14,6 +15,7 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
   } = useWallet();
   const [notifOpen, setNotifOpen] = useState(false);
   const notifContainerRef = useRef(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!notifOpen) return undefined;
@@ -76,6 +78,14 @@ export default function TopBar({ onOpenMobileSidebar, onOpenRecordTx }) {
             <Calendar className="h-3.5 w-3.5 text-[#00B9F1]" />
             <span>{todayFormatted}</span>
           </div>
+
+          <button
+            onClick={() => navigate('/scan-pay')}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#00B9F1] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#00a2d4] transition shadow-sm"
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Scan &amp; Pay</span>
+          </button>
 
           <button
             onClick={onOpenRecordTx}

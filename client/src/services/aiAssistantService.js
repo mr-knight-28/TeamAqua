@@ -1,11 +1,15 @@
 /**
  * AQUAMAN — Context-Aware Financial Companion Service
- * Uses deterministic mathematical & wallet state from MoneyAI's shared context.
- * Architecture is ready to proxy to a Node.js/FastAPI + Gemini API backend later
- * without storing or exposing any API keys in frontend code.
+ * Connects to Groq LLM via VITE_GROQ_API_KEY in client/.env, grounded strictly in
+ * MoneyAI's deterministic mathematical & live wallet state.
+ * Falls back cleanly to deterministic contextual replies when no key is set.
  */
 
 const fmt = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
+
+export function isGroqConfigured() {
+  return Boolean(import.meta.env.VITE_GROQ_API_KEY?.trim());
+}
 
 export const SUGGESTED_QUESTIONS = [
   'How much can I safely spend today?',
@@ -23,7 +27,152 @@ function extractRupeeAmount(text) {
   return match ? Number(match[1]) : null;
 }
 
-export async function generateAquamanReply(userMessage, ctx) {
+function buildAquamanSystemPrompt(ctx) {
+  const {
+    userName = 'User',
+    wallets = [],
+    splits = [],
+    bills = [],
+    goals = [],
+    transactions = [],
+    spendability,
+    reloadPrediction,
+    emergencyReserve,
+    settings,
+  } = ctx;
+
+  const snapshot = {
+    user: userName,
+    currency: 'INR (₹)',
+    spendability: {
+      totalPersonalBalance: spendability.totalBalance,
+      upcomingCommitments: spendability.upcomingCommitments,
+      emergencyReserve: spendability.emergencyReserve,
+      safeToSpendToday: spendability.safeToSpend,
+      uncommittedRatioPct: spendability.ratio,
+      healthStatus: spendability.health,
+    },
+    wallets: wallets.map((w) => ({
+      name: w.name,
+      type: w.type,
+      balance: w.balance,
+      members: w.members?.map((m) => ({
+        name: m.name,
+        role: m.role,
+        allocated: m.monthlyAllocation,
+        spent: m.spent,
+        limit: m.limit,
+      })),
+      collaborators: w.collaborators?.map((c) => ({
+        name: c.name,
+        role: c.role,
+        contributed: c.contributed,
+        pending: c.pending,
+      })),
+      sharedExpenses: (w.sharedExpenses || []).slice(0, 5),
+    })),
+    moneySplits: splits.map((s) => ({
+      name: s.name,
+      category: s.category,
+      amount: s.amount,
+      spent: s.spent || 0,
+      isEmergency: Boolean(s.isEmergency),
+    })),
+    upcomingBills: bills
+      .filter((b) => b.status !== 'paid')
+      .map((b) => ({ title: b.title, amount: b.amount, dueDate: b.dueDate, category: b.category })),
+    goals: goals.map((g) => ({
+      title: g.title,
+      saved: g.currentAmount,
+      target: g.targetAmount,
+      monthlyContribution: g.monthlyContribution,
+    })),
+    statisticalForecast: {
+      avgDailySpend: reloadPrediction.avgDailySpending,
+      sma7: reloadPrediction.sma7,
+      wma7: reloadPrediction.wma7,
+      emaForecast: reloadPrediction.emaForecast,
+      stdDev: reloadPrediction.stdDev,
+      estimatedDaysUntilLowThreshold: reloadPrediction.estimatedDaysLeft,
+      lowBalanceThreshold: settings.lowBalanceThreshold,
+      suggestedReload: reloadPrediction.suggestedReloadAmount,
+      emergencyReserveTotal: emergencyReserve,
+      emergencyReserveTarget: settings.emergencyReserveTarget,
+    },
+    recentTransactions: transactions.slice(0, 12).map((t) => ({
+      title: t.title,
+      category: t.category,
+      amount: t.amount,
+      type: t.type,
+      date: t.date,
+    })),
+  };
+
+  return (
+    `You are AQUAMAN, the AI financial companion inside MoneyAI (SmartWallet AI).\n` +
+    `Rules:\n` +
+    `1. Answer strictly using the verified INR numbers in the LIVE WALLET SNAPSHOT below. Never invent balances, bills, or forecasts.\n` +
+    `2. Predictions in MoneyAI come from a deterministic statistical engine (SMA, WMA, Exponential Smoothing, Standard Deviation)—never claim trained ML models.\n` +
+    `3. Give clear, concise, actionable explanations (use **bold** for key figures and short bullet points where helpful).\n` +
+    `4. When asked "Can I afford/spend ₹X?", compare X directly against safeToSpendToday and state the exact remaining buffer.\n\n` +
+    `LIVE WALLET SNAPSHOT:\n${JSON.stringify(snapshot)}`
+  );
+}
+
+async function queryGroqLLM(userMessage, ctx, history = []) {
+  const apiKey = import.meta.env.VITE_GROQ_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  const model = import.meta.env.VITE_GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+  const recentHistory = history
+    .filter((m) => m.id !== 'welcome-1' && (m.sender === 'user' || m.sender === 'aquaman'))
+    .slice(-6)
+    .map((m) => ({
+      role: m.sender === 'user' ? 'user' : 'assistant',
+      content: m.text,
+    }));
+
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: buildAquamanSystemPrompt(ctx) },
+        ...recentHistory,
+        { role: 'user', content: userMessage },
+      ],
+      temperature: 0.35,
+      max_tokens: 450,
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Groq API error (${response.status}): ${errText}`);
+  }
+
+  const data = await response.json();
+  return data?.choices?.[0]?.message?.content?.trim() || null;
+}
+
+export async function generateAquamanReply(userMessage, ctx, history = []) {
+  if (isGroqConfigured()) {
+    try {
+      const llmReply = await queryGroqLLM(userMessage, ctx, history);
+      if (llmReply) return llmReply;
+    } catch {
+      const fallback = generateLocalReply(userMessage, ctx);
+      return `${fallback}\n\n*(Groq LLM request failed — showing deterministic local calculation.)*`;
+    }
+  }
+  return generateLocalReply(userMessage, ctx);
+}
+
+function generateLocalReply(userMessage, ctx) {
   const q = userMessage.trim().toLowerCase();
 
   const {
