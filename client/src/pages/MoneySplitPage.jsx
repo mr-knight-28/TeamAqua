@@ -11,10 +11,12 @@ import {
   AlertTriangle,
   X,
   Minus,
+  History,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { formatINR } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
+import WalletLogHistoryModal from '../components/WalletLogHistoryModal';
 import { SPLIT_CATEGORIES } from '../data/initialDemoData';
 
 const SPLIT_COLORS = ['#002970', '#00B9F1', '#10B981', '#6366F1', '#F59E0B', '#EC4899'];
@@ -23,6 +25,7 @@ export default function MoneySplitPage({ onOpenCreateSplit }) {
   const {
     state,
     personalWallet,
+    allWalletLogs,
     updateSplit,
     spendFromSplit,
     deleteSplit,
@@ -32,6 +35,7 @@ export default function MoneySplitPage({ onOpenCreateSplit }) {
   const [walletFilter, setWalletFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [logHistoryOpen, setLogHistoryOpen] = useState(false);
 
   const [splitToDelete, setSplitToDelete] = useState(null);
   const [editingSplit, setEditingSplit] = useState(null);
@@ -171,6 +175,11 @@ export default function MoneySplitPage({ onOpenCreateSplit }) {
     setSpendingSplit(null);
   };
 
+  const scopedLogCount = useMemo(() => {
+    if (walletFilter === 'all') return allWalletLogs.length;
+    return allWalletLogs.filter((l) => l.walletId === walletFilter).length;
+  }, [allWalletLogs, walletFilter]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -185,12 +194,22 @@ export default function MoneySplitPage({ onOpenCreateSplit }) {
           </p>
         </div>
 
-        <button
-          onClick={onOpenCreateSplit}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#002970] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#001f57] transition shadow-sm"
-        >
-          <Plus className="h-4 w-4 text-[#00B9F1]" /> Create Split
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLogHistoryOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#002970] hover:border-[#00B9F1] hover:text-[#00B9F1] transition shadow-sm"
+          >
+            <History className="h-4 w-4 text-[#00B9F1]" />
+            Log History ({scopedLogCount})
+          </button>
+          <button
+            onClick={onOpenCreateSplit}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#002970] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#001f57] transition shadow-sm"
+          >
+            <Plus className="h-4 w-4 text-[#00B9F1]" /> Create Split
+          </button>
+        </div>
       </div>
 
       {/* Summary KPI Strip */}
@@ -732,6 +751,12 @@ export default function MoneySplitPage({ onOpenCreateSplit }) {
           </div>
         </div>
       )}
+
+      <WalletLogHistoryModal
+        open={logHistoryOpen}
+        onClose={() => setLogHistoryOpen(false)}
+        initialWalletId={walletFilter}
+      />
 
       <ConfirmModal
         open={Boolean(splitToDelete)}

@@ -415,6 +415,7 @@ export function WalletProvider({ children }) {
     if (numAmount <= 0) return;
 
     const today = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     const cleanNote = String(note || '').trim();
     const txTitle = cleanNote ? `${target.name}: ${cleanNote}` : `${target.name} Spend`;
     const txCategoryMap = {
@@ -446,9 +447,13 @@ export function WalletProvider({ children }) {
           title: txTitle,
           category: txCategory,
           date: today,
+          createdAt: nowIso,
           walletId: target.walletId,
           amount: numAmount,
           type: 'expense',
+          source: 'Split Spend',
+          actor: prev.user?.name || 'Demo User',
+          splitName: target.name,
         },
         ...prev.transactions,
       ],
@@ -536,9 +541,12 @@ export function WalletProvider({ children }) {
           title: bill.title,
           category: bill.category || 'Bills',
           date: today,
+          createdAt: new Date().toISOString(),
           walletId: bill.walletId || personalWallet.id,
           amount: bill.amount,
           type: 'expense',
+          source: 'Bill Payment',
+          actor: prev.user?.name || 'Demo User',
         },
         ...prev.transactions,
       ],
@@ -564,9 +572,12 @@ export function WalletProvider({ children }) {
           title: title.trim(),
           category,
           date: txDate,
+          createdAt: new Date().toISOString(),
           walletId: targetWalletId,
           amount: numAmount,
           type,
+          source: type === 'income' ? 'Income' : 'Transaction',
+          actor: prev.user?.name || 'Demo User',
         },
         ...prev.transactions,
       ],
@@ -590,9 +601,12 @@ export function WalletProvider({ children }) {
           title: 'Smart Reload (Simulated Top-up)',
           category: 'Others',
           date: today,
+          createdAt: new Date().toISOString(),
           walletId: targetId,
           amount: numAmount,
           type: 'income',
+          source: 'Wallet Reload',
+          actor: prev.user?.name || 'Demo User',
         },
         ...prev.transactions,
       ],
@@ -905,12 +919,15 @@ export function WalletProvider({ children }) {
       transactions: [
         {
           id: `tx-${Date.now()}`,
-          title: `${cleanReason} (Family)`,
+          title: cleanReason,
           category: category || 'Food',
           date: today,
+          createdAt: nowIso,
           walletId: familyWallet.id,
           amount: numAmount,
           type: 'expense',
+          source: 'Family Expense',
+          actor: spenderName,
         },
         ...prev.transactions,
       ],
@@ -1070,9 +1087,12 @@ export function WalletProvider({ children }) {
           title: `Contribution by ${col.name}`,
           category: 'Others',
           date: today,
+          createdAt: new Date().toISOString(),
           walletId,
           amount: numAmount,
           type: 'income',
+          source: 'Contribution',
+          actor: col.name,
         },
         ...prev.transactions,
       ],
@@ -1128,9 +1148,12 @@ export function WalletProvider({ children }) {
           title: cleanReason,
           category: category || 'Others',
           date: today,
+          createdAt: nowIso,
           walletId,
           amount: numAmount,
           type: 'expense',
+          source: 'Shared Expense',
+          actor: spender,
         },
         ...prev.transactions,
       ],
@@ -1180,9 +1203,70 @@ export function WalletProvider({ children }) {
     notify('Demo data restored to initial MoneyAI state.', 'info');
   };
 
+  const allWalletLogs = useMemo(() => {
+    const walletMap = new Map(state.wallets.map((w) => [w.id, w]));
+    const logs = [];
+    const seenKeys = new Set();
+
+    state.transactions.forEach((tx, idx) => {
+      const wallet = walletMap.get(tx.walletId);
+      const dedupeKey = `${tx.walletId}|${tx.title}|${tx.amount}|${tx.date}`;
+      seenKeys.add(dedupeKey);
+      logs.push({
+        id: tx.id,
+        walletId: tx.walletId,
+        walletName: wallet?.name || 'Wallet',
+        walletType: wallet?.type || 'Personal',
+        title: tx.title,
+        category: tx.category || 'Others',
+        amount: Number(tx.amount || 0),
+        type: tx.type || 'expense',
+        source: tx.source || (tx.type === 'income' ? 'Income' : 'Expense'),
+        actor: tx.actor || state.user.name,
+        splitName: tx.splitName || null,
+        date: tx.date,
+        createdAt: tx.createdAt || null,
+        _order: idx,
+      });
+    });
+
+    state.wallets.forEach((w) => {
+      (w.sharedExpenses || []).forEach((se, idx) => {
+        const title = se.reason || se.title;
+        const dedupeKey = `${w.id}|${title}|${se.amount}|${se.date}`;
+        if (seenKeys.has(dedupeKey)) return;
+        seenKeys.add(dedupeKey);
+        logs.push({
+          id: `${w.id}-${se.id}`,
+          walletId: w.id,
+          walletName: w.name,
+          walletType: w.type,
+          title,
+          category: se.category || 'Others',
+          amount: Number(se.amount || 0),
+          type: 'expense',
+          source: w.type === 'Family' ? 'Family Expense' : 'Shared Expense',
+          actor: se.paidBy || state.user.name,
+          splitName: null,
+          date: se.date,
+          createdAt: se.createdAt || null,
+          _order: 1000 + idx,
+        });
+      });
+    });
+
+    return logs.sort((a, b) => {
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : new Date(a.date || 0).getTime();
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : new Date(b.date || 0).getTime();
+      if (bTime !== aTime) return bTime - aTime;
+      return a._order - b._order;
+    });
+  }, [state.transactions, state.wallets, state.user.name]);
+
   const value = {
     state,
     toast,
+    allWalletLogs,
     personalWallet,
     familyWallet,
     collaborativeWallets,

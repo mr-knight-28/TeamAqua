@@ -9,11 +9,11 @@ import {
   Receipt,
   IndianRupee,
   History,
-  X,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { formatINR } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
+import WalletLogHistoryModal from '../components/WalletLogHistoryModal';
 
 export default function WalletsPage({ onOpenAddWallet }) {
   const {
@@ -22,6 +22,7 @@ export default function WalletsPage({ onOpenAddWallet }) {
     familyWallet,
     collaborativeWallets,
     totalAllocatedSplits,
+    allWalletLogs,
     deleteWallet,
     addFamilyMember,
     allocateFamilyMember,
@@ -69,33 +70,10 @@ export default function WalletsPage({ onOpenAddWallet }) {
     return merged.length > 0 ? merged : [state.user.name];
   }, [selectedExpenseWallet, state.user.name]);
 
-  const allExpenseLogs = useMemo(() => {
-    const logs = [];
-    state.wallets.forEach((w) => {
-      (w.sharedExpenses || []).forEach((se, idx) => {
-        logs.push({
-          ...se,
-          reason: se.reason || se.title,
-          walletId: w.id,
-          walletName: w.name,
-          walletType: w.type,
-          category: se.category || 'Shared',
-          _order: idx,
-        });
-      });
-    });
-    return logs.sort((a, b) => {
-      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : new Date(a.date || 0).getTime();
-      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : new Date(b.date || 0).getTime();
-      if (bTime !== aTime) return bTime - aTime;
-      return a._order - b._order;
-    });
-  }, [state.wallets]);
-
-  const filteredExpenseLogs = useMemo(() => {
-    if (historyWalletFilter === 'all') return allExpenseLogs;
-    return allExpenseLogs.filter((log) => log.walletId === historyWalletFilter);
-  }, [allExpenseLogs, historyWalletFilter]);
+  const openWalletLogs = (walletId = 'all') => {
+    setHistoryWalletFilter(walletId);
+    setHistoryOpen(true);
+  };
 
   return (
     <div className="space-y-6">
@@ -125,11 +103,20 @@ export default function WalletsPage({ onOpenAddWallet }) {
               <h2 className="text-base font-bold text-[#102A43]">{personalWallet.name}</h2>
               <p className="text-xs text-slate-500">{personalWallet.description}</p>
             </div>
-            <div className="ml-auto text-right">
-              <p className="text-xs text-slate-400">Balance</p>
-              <p className="text-2xl font-extrabold text-[#002970] tabular-nums">
-                {formatINR(personalWallet.balance, hidden)}
-              </p>
+            <div className="ml-auto flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => openWalletLogs(personalWallet.id)}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#002970] hover:border-[#00B9F1] hover:text-[#00B9F1] transition"
+              >
+                <History className="h-3.5 w-3.5 text-[#00B9F1]" /> Log History
+              </button>
+              <div className="text-right">
+                <p className="text-xs text-slate-400">Balance</p>
+                <p className="text-2xl font-extrabold text-[#002970] tabular-nums">
+                  {formatINR(personalWallet.balance, hidden)}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -172,6 +159,13 @@ export default function WalletsPage({ onOpenAddWallet }) {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => openWalletLogs(familyWallet.id)}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#002970] hover:border-[#00B9F1] hover:text-[#00B9F1] transition"
+              >
+                <History className="h-3.5 w-3.5 text-[#00B9F1]" /> Log History
+              </button>
               <div className="text-right">
                 <p className="text-xs text-slate-400">Family Balance</p>
                 <p className="text-2xl font-extrabold text-[#002970] tabular-nums">
@@ -384,6 +378,14 @@ export default function WalletsPage({ onOpenAddWallet }) {
                   <p className="text-xs text-slate-500">{cw.description}</p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openWalletLogs(cw.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#002970] hover:border-[#00B9F1] hover:text-[#00B9F1] transition"
+                    title={`View logs for ${cw.name}`}
+                  >
+                    <History className="h-3 w-3 text-[#00B9F1]" /> Logs
+                  </button>
                   <span className="text-lg font-extrabold text-[#002970] tabular-nums">
                     {formatINR(cw.balance, hidden)}
                   </span>
@@ -526,11 +528,11 @@ export default function WalletsPage({ onOpenAddWallet }) {
                   <h4 className="text-xs font-bold text-[#102A43]">Record Shared Expense</h4>
                   <button
                     type="button"
-                    onClick={() => setHistoryOpen(true)}
+                    onClick={() => openWalletLogs('all')}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#002970] hover:border-[#00B9F1] hover:text-[#00B9F1] transition"
                   >
                     <History className="h-3 w-3" />
-                    View History ({allExpenseLogs.length})
+                    View History ({allWalletLogs.length})
                   </button>
                 </div>
 
@@ -620,100 +622,11 @@ export default function WalletsPage({ onOpenAddWallet }) {
         )}
       </section>
 
-      {/* Expense Log History Modal */}
-      {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0F9FF] text-[#00B9F1]">
-                  <History className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#102A43]">Expense Log History</h3>
-                  <p className="text-xs text-slate-500">
-                    See what everyone spent wallet funds on across all wallets
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-                aria-label="Close expense log history"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <select
-                aria-label="Filter logs by wallet"
-                value={historyWalletFilter}
-                onChange={(e) => setHistoryWalletFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#102A43]"
-              >
-                <option value="all">All Wallets ({allExpenseLogs.length})</option>
-                {state.wallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({(w.sharedExpenses || []).length})
-                  </option>
-                ))}
-              </select>
-
-              <div className="text-xs text-slate-500">
-                Total logged:{' '}
-                <strong className="text-[#002970] tabular-nums">
-                  {formatINR(
-                    filteredExpenseLogs.reduce((sum, l) => sum + Number(l.amount || 0), 0),
-                    hidden
-                  )}
-                </strong>
-              </div>
-            </div>
-
-            <div className="mt-3 flex-1 overflow-y-auto space-y-2 pr-1">
-              {filteredExpenseLogs.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-400">
-                  No logged expenses for this wallet yet.
-                </div>
-              ) : (
-                filteredExpenseLogs.map((log) => (
-                  <div
-                    key={`${log.walletId}-${log.id}`}
-                    className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-xs font-bold text-[#102A43] break-words">
-                        {log.reason}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                        <span className="rounded-md bg-[#F0F9FF] border border-[#BAE6FD] px-1.5 py-0.5 font-semibold text-[#002970]">
-                          {log.walletName}
-                        </span>
-                        <span>
-                          Used by <strong className="text-slate-700">{log.paidBy}</strong>
-                        </span>
-                        <span>•</span>
-                        <span>{log.category}</span>
-                        {log.date && (
-                          <>
-                            <span>•</span>
-                            <span>{log.date}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-sm font-extrabold text-[#002970] tabular-nums">
-                      {formatINR(log.amount, hidden)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <WalletLogHistoryModal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        initialWalletId={historyWalletFilter}
+      />
 
       <ConfirmModal
         open={Boolean(walletToDelete)}
