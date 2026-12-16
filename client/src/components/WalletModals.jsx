@@ -124,10 +124,15 @@ export function CreateSplitModal({ open, onClose }) {
   if (!open) return null;
 
   const selectedWallet = state.wallets.find((w) => w.id === (walletId || personalWallet?.id)) || personalWallet;
+  const walletAllocated = state.splits
+    .filter((s) => s.walletId === selectedWallet?.id)
+    .reduce((sum, s) => sum + Number(s.amount || 0), 0);
+  const availableUnsplit = Math.max(0, (selectedWallet?.balance || 0) - walletAllocated);
   const computedAmount =
     mode === 'percent'
       ? Math.round(((Number(value) || 0) / 100) * (selectedWallet?.balance || 0))
       : Number(value) || 0;
+  const exceedsUnsplit = computedAmount > availableUnsplit;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -234,9 +239,49 @@ export function CreateSplitModal({ open, onClose }) {
               onChange={(e) => setValue(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:border-[#00B9F1] focus:outline-none"
             />
-            <p className="mt-1 text-xs text-slate-500">
-              Calculated split: <span className="font-semibold text-[#002970]">{formatINR(computedAmount)}</span>
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">
+                Calculated split: <span className="font-semibold text-[#002970]">{formatINR(computedAmount)}</span>
+              </span>
+              <span className="text-slate-500">
+                Available unsplit:{' '}
+                <span className="font-semibold text-emerald-700 tabular-nums">
+                  {formatINR(availableUnsplit)}
+                </span>
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {[10, 25, 50].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => {
+                    setMode('percent');
+                    setValue(String(pct));
+                  }}
+                  className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-[#F0F9FF] hover:text-[#002970] transition"
+                >
+                  {pct}%
+                </button>
+              ))}
+              {availableUnsplit > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('amount');
+                    setValue(String(availableUnsplit));
+                  }}
+                  className="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+                >
+                  Use Remaining ({formatINR(availableUnsplit)})
+                </button>
+              )}
+            </div>
+            {exceedsUnsplit && (
+              <p className="mt-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+                Exceeds unsplit balance by {formatINR(computedAmount - availableUnsplit)}.
+              </p>
+            )}
           </div>
 
           <div>

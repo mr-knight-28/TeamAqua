@@ -380,6 +380,96 @@ export function WalletProvider({ children }) {
     notify(`Money Split "${newSplit.name}" created for ₹${numAmount.toLocaleString('en-IN')}.`, 'success');
   };
 
+  const updateSplit = ({ id, name, amount, walletId, category, description }) => {
+    const target = state.splits.find((s) => s.id === id);
+    if (!target) return;
+    const cleanName = String(name ?? target.name).trim();
+    const numAmount = Math.max(1, Number(amount) || 0);
+    if (!cleanName) return;
+    const nextCategory = category || target.category;
+    const isEmergency = nextCategory === 'Emergency Fund';
+
+    setState((prev) => ({
+      ...prev,
+      splits: prev.splits.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              name: cleanName,
+              amount: numAmount,
+              walletId: walletId || s.walletId,
+              category: nextCategory,
+              isEmergency,
+              description: description !== undefined ? String(description).trim() : s.description,
+            }
+          : s
+      ),
+    }));
+    notify(`Updated split "${cleanName}" (₹${numAmount.toLocaleString('en-IN')}).`, 'success');
+  };
+
+  const spendFromSplit = ({ splitId, amount, note }) => {
+    const target = state.splits.find((s) => s.id === splitId);
+    if (!target) return;
+    const numAmount = Math.min(target.amount, Math.max(1, Number(amount) || 0));
+    if (numAmount <= 0) return;
+
+    const today = new Date().toISOString().split('T')[0];
+    const cleanNote = String(note || '').trim();
+    const txTitle = cleanNote ? `${target.name}: ${cleanNote}` : `${target.name} Spend`;
+    const txCategoryMap = {
+      'Upcoming Bills': 'Bills',
+      'Monthly Expenses': 'Others',
+      'Emergency Fund': 'Others',
+    };
+    const txCategory = txCategoryMap[target.category] || target.category || 'Others';
+
+    setState((prev) => ({
+      ...prev,
+      splits: prev.splits.map((s) =>
+        s.id === splitId
+          ? {
+              ...s,
+              amount: Math.max(0, s.amount - numAmount),
+              spent: (s.spent || 0) + numAmount,
+            }
+          : s
+      ),
+      wallets: prev.wallets.map((w) =>
+        w.id === target.walletId
+          ? { ...w, balance: Math.max(0, w.balance - numAmount) }
+          : w
+      ),
+      transactions: [
+        {
+          id: `tx-${Date.now()}`,
+          title: txTitle,
+          category: txCategory,
+          date: today,
+          walletId: target.walletId,
+          amount: numAmount,
+          type: 'expense',
+        },
+        ...prev.transactions,
+      ],
+      ...(target.isEmergency
+        ? {
+            emergencyHistory: [
+              {
+                id: `eh-${Date.now()}`,
+                title: cleanNote || `Spent from ${target.name}`,
+                amount: numAmount,
+                type: 'debit',
+                date: today,
+              },
+              ...prev.emergencyHistory,
+            ],
+          }
+        : {}),
+    }));
+    notify(`Logged ₹${numAmount.toLocaleString('en-IN')} from "${target.name}".`, 'success');
+  };
+
   const deleteSplit = (splitId) => {
     const target = state.splits.find((s) => s.id === splitId);
     if (!target) return;
@@ -1117,6 +1207,8 @@ export function WalletProvider({ children }) {
     addWallet,
     deleteWallet,
     createSplit,
+    updateSplit,
+    spendFromSplit,
     deleteSplit,
     addBill,
     editBill,
