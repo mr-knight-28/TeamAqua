@@ -10,6 +10,7 @@ import {
   Receipt,
   ArrowUpRight,
   ArrowDownLeft,
+  UserPlus,
 } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import { formatINR, daysUntil } from '../utils/formatters';
@@ -17,6 +18,7 @@ import SpendabilityCard from '../components/SpendabilityCard';
 import SmartAllocationSection from '../components/SmartAllocationSection';
 import SmartReloadCard from '../components/SmartReloadCard';
 import ConfirmModal from '../components/ConfirmModal';
+import AddWalletMemberModal from '../components/AddWalletMemberModal';
 
 export default function DashboardPage({
   onOpenAddWallet,
@@ -36,6 +38,7 @@ export default function DashboardPage({
   const navigate = useNavigate();
   const hidden = state.user.hideBalance;
   const [walletToDelete, setWalletToDelete] = useState(null);
+  const [memberModalWallet, setMemberModalWallet] = useState(null);
 
   const personalBalance = personalWallet?.balance || 0;
   const personalAvailable = Math.max(0, personalBalance - totalAllocatedSplits);
@@ -98,6 +101,14 @@ export default function DashboardPage({
                       </h3>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setMemberModalWallet(personalWallet)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-1 text-[11px] font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+                    title="Add member to Personal Wallet"
+                  >
+                    <UserPlus className="h-3 w-3 text-[#00B9F1]" /> Member
+                  </button>
                 </div>
 
                 <p className="mt-4 text-2xl font-extrabold text-[#002970] tabular-nums">
@@ -152,13 +163,23 @@ export default function DashboardPage({
                       </h3>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setWalletToDelete(familyWallet)}
-                    className="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-500 transition"
-                    title="Delete wallet"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setMemberModalWallet(familyWallet)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-1 text-[11px] font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+                      title="Add member to Family Wallet"
+                    >
+                      <UserPlus className="h-3 w-3 text-[#00B9F1]" /> Member
+                    </button>
+                    <button
+                      onClick={() => setWalletToDelete(familyWallet)}
+                      className="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-500 transition"
+                      title="Delete wallet"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <p className="mt-4 text-2xl font-extrabold text-[#002970] tabular-nums">
@@ -223,13 +244,23 @@ export default function DashboardPage({
                         </h3>
                       </div>
                     </div>
-                    <button
-                      onClick={() => setWalletToDelete(cw)}
-                      className="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-500 transition"
-                      title="Delete wallet"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setMemberModalWallet(cw)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2 py-1 text-[11px] font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+                        title={`Add member to ${cw.name}`}
+                      >
+                        <UserPlus className="h-3 w-3 text-[#00B9F1]" /> Member
+                      </button>
+                      <button
+                        onClick={() => setWalletToDelete(cw)}
+                        className="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-500 transition"
+                        title="Delete wallet"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
 
                   <p className="mt-4 text-2xl font-extrabold text-[#002970] tabular-nums">
@@ -372,6 +403,12 @@ export default function DashboardPage({
           </div>
         </section>
       </div>
+
+      <AddWalletMemberModal
+        open={Boolean(memberModalWallet)}
+        wallet={memberModalWallet}
+        onClose={() => setMemberModalWallet(null)}
+      />
 
       <ConfirmModal
         open={Boolean(walletToDelete)}

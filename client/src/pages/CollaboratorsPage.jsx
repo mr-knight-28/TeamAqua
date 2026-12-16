@@ -3,6 +3,7 @@ import { Users, UserPlus, Trash2, Check, X, Activity, Plus } from 'lucide-react'
 import { useWallet } from '../context/WalletContext';
 import { formatDate, formatINR } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
+import AddWalletMemberModal from '../components/AddWalletMemberModal';
 
 export default function CollaboratorsPage() {
   const {
@@ -29,6 +30,7 @@ export default function CollaboratorsPage() {
   const [invRole, setInvRole] = useState('Editor');
 
   const [collabToRemove, setCollabToRemove] = useState(null);
+  const [memberModalWallet, setMemberModalWallet] = useState(null);
 
   return (
     <div className="space-y-6">
@@ -161,9 +163,18 @@ export default function CollaboratorsPage() {
                 <Users className="h-4 w-4 text-[#00B9F1]" />
                 <h3 className="text-sm font-bold text-[#002970]">{cw.name}</h3>
               </div>
-              <span className="text-sm font-extrabold text-[#102A43] tabular-nums">
-                {formatINR(cw.balance, hidden)}
-              </span>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMemberModalWallet(cw)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-[11px] font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+                >
+                  <UserPlus className="h-3 w-3 text-[#00B9F1]" /> Add Member
+                </button>
+                <span className="text-sm font-extrabold text-[#102A43] tabular-nums">
+                  {formatINR(cw.balance, hidden)}
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -226,9 +237,20 @@ export default function CollaboratorsPage() {
                   className="flex items-center justify-between gap-2 rounded-xl bg-[#F0F9FF]/70 border border-[#BAE6FD] p-3 text-xs"
                 >
                   <div>
-                    <p className="font-bold text-[#002970]">
-                      {inv.name} <span className="font-normal text-slate-500">({inv.role})</span>
-                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="font-bold text-[#002970]">
+                        {inv.name} <span className="font-normal text-slate-500">({inv.role})</span>
+                      </p>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          inv.deliveryStatus === 'email_sent'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-white text-slate-500 border border-slate-200'
+                        }`}
+                      >
+                        {inv.deliveryStatus === 'email_sent' ? 'Email Sent' : 'Demo Invite'}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-slate-600">
                       {inv.walletName} • {inv.email}
                     </p>
@@ -275,6 +297,12 @@ export default function CollaboratorsPage() {
           </div>
         </section>
       </div>
+
+      <AddWalletMemberModal
+        open={Boolean(memberModalWallet)}
+        wallet={memberModalWallet}
+        onClose={() => setMemberModalWallet(null)}
+      />
 
       <ConfirmModal
         open={Boolean(collabToRemove)}

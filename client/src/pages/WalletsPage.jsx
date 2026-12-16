@@ -14,6 +14,7 @@ import { useWallet } from '../context/WalletContext';
 import { formatINR } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
 import WalletLogHistoryModal from '../components/WalletLogHistoryModal';
+import AddWalletMemberModal from '../components/AddWalletMemberModal';
 
 export default function WalletsPage({ onOpenAddWallet }) {
   const {
@@ -55,6 +56,7 @@ export default function WalletsPage({ onOpenAddWallet }) {
   const [sharedPaidBy, setSharedPaidBy] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyWalletFilter, setHistoryWalletFilter] = useState('all');
+  const [memberModalWallet, setMemberModalWallet] = useState(null);
 
   const selectedCollab =
     collaborativeWallets.find((w) => w.id === contribWalletId) || collaborativeWallets[0];
@@ -103,7 +105,14 @@ export default function WalletsPage({ onOpenAddWallet }) {
               <h2 className="text-base font-bold text-[#102A43]">{personalWallet.name}</h2>
               <p className="text-xs text-slate-500">{personalWallet.description}</p>
             </div>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMemberModalWallet(personalWallet)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+              >
+                <UserPlus className="h-3.5 w-3.5 text-[#00B9F1]" /> Add Member
+              </button>
               <button
                 type="button"
                 onClick={() => openWalletLogs(personalWallet.id)}
@@ -140,6 +149,26 @@ export default function WalletsPage({ onOpenAddWallet }) {
               </p>
             </div>
           </div>
+
+          {(personalWallet.collaborators || []).length > 0 && (
+            <div className="mt-4 pt-3 border-t border-slate-100">
+              <p className="text-[11px] font-bold uppercase text-slate-400 mb-2">
+                Added Members ({personalWallet.collaborators.length})
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {personalWallet.collaborators.map((m) => (
+                  <span
+                    key={m.id}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200 px-3 py-1 text-xs font-medium text-[#102A43]"
+                  >
+                    <strong>{m.name}</strong>
+                    <span className="text-slate-400">({m.role})</span>
+                    {m.phone && <span className="text-[11px] text-slate-500">• {m.phone}</span>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -158,7 +187,14 @@ export default function WalletsPage({ onOpenAddWallet }) {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMemberModalWallet(familyWallet)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-1.5 text-xs font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+              >
+                <UserPlus className="h-3.5 w-3.5 text-[#00B9F1]" /> Add Member
+              </button>
               <button
                 type="button"
                 onClick={() => openWalletLogs(familyWallet.id)}
@@ -377,7 +413,15 @@ export default function WalletsPage({ onOpenAddWallet }) {
                   <h3 className="text-sm font-bold text-[#002970]">{cw.name}</h3>
                   <p className="text-xs text-slate-500">{cw.description}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMemberModalWallet(cw)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-1 text-[11px] font-semibold text-[#002970] hover:bg-[#e0f2fe] transition"
+                    title={`Add members to ${cw.name}`}
+                  >
+                    <UserPlus className="h-3 w-3 text-[#00B9F1]" /> Add Member
+                  </button>
                   <button
                     type="button"
                     onClick={() => openWalletLogs(cw.id)}
@@ -621,6 +665,12 @@ export default function WalletsPage({ onOpenAddWallet }) {
           </div>
         )}
       </section>
+
+      <AddWalletMemberModal
+        open={Boolean(memberModalWallet)}
+        wallet={memberModalWallet}
+        onClose={() => setMemberModalWallet(null)}
+      />
 
       <WalletLogHistoryModal
         open={historyOpen}

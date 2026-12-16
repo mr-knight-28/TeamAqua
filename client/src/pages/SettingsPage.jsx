@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, RotateCcw, ShieldCheck, Server } from 'lucide-react';
+import { Settings, RotateCcw, ShieldCheck, Server, Mail } from 'lucide-react';
 import { useWallet } from '../context/WalletContext';
 import ConfirmModal from '../components/ConfirmModal';
 
@@ -11,6 +11,9 @@ export default function SettingsPage() {
   const [reserveTarget, setReserveTarget] = useState(String(state.settings.emergencyReserveTarget));
   const [alpha, setAlpha] = useState(String(state.settings.smoothingAlpha));
   const [pythonUrl, setPythonUrl] = useState(state.settings.pythonEngineUrl || 'http://localhost:8000');
+  const [emailServiceId, setEmailServiceId] = useState(state.settings.emailConfig?.serviceId || '');
+  const [emailTemplateId, setEmailTemplateId] = useState(state.settings.emailConfig?.templateId || '');
+  const [emailPublicKey, setEmailPublicKey] = useState(state.settings.emailConfig?.publicKey || '');
   const [confirmReset, setConfirmReset] = useState(false);
 
   const handleSave = (e) => {
@@ -21,6 +24,11 @@ export default function SettingsPage() {
       emergencyReserveTarget: Math.max(1000, Number(reserveTarget) || 15000),
       smoothingAlpha: Math.min(0.95, Math.max(0.05, Number(alpha) || 0.35)),
       pythonEngineUrl: pythonUrl.trim(),
+      emailConfig: {
+        serviceId: emailServiceId.trim(),
+        templateId: emailTemplateId.trim(),
+        publicKey: emailPublicKey.trim(),
+      },
     });
   };
 
@@ -105,6 +113,35 @@ export default function SettingsPage() {
             onChange={(e) => setPythonUrl(e.target.value)}
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
           />
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 space-y-3">
+          <h3 className="text-xs font-bold text-[#102A43] flex items-center gap-1.5">
+            <Mail className="h-3.5 w-3.5 text-[#00B9F1]" /> EmailJS Configuration (Optional Live Email Invites)
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              placeholder="Service ID (service_xxx)"
+              value={emailServiceId}
+              onChange={(e) => setEmailServiceId(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
+            />
+            <input
+              type="text"
+              placeholder="Template ID (template_xxx)"
+              value={emailTemplateId}
+              onChange={(e) => setEmailTemplateId(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
+            />
+            <input
+              type="text"
+              placeholder="Public Key"
+              value={emailPublicKey}
+              onChange={(e) => setEmailPublicKey(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
+            />
+          </div>
         </div>
 
         <button

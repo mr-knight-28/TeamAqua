@@ -35,6 +35,11 @@ export function createInitialDemoState() {
       smoothingAlpha: 0.35,
       autoAlertBills: true,
       pythonEngineUrl: 'http://localhost:8000',
+      emailConfig: {
+        serviceId: '',
+        templateId: '',
+        publicKey: '',
+      },
     },
     wallets: [
       {

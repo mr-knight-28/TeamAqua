@@ -935,18 +935,127 @@ export function WalletProvider({ children }) {
     notify(`Recorded ₹${numAmount.toLocaleString('en-IN')} family expense.`, 'success');
   };
 
+  // Unified add member across Personal, Family, and Collaborative wallets
+  const addMemberToWallet = ({
+    walletId,
+    name,
+    username = '',
+    phone = '',
+    email = '',
+    role = 'Editor',
+    monthlyAllocation = 2000,
+    limit = 2500,
+    category = 'General',
+  }) => {
+    const wallet = state.wallets.find((w) => w.id === walletId);
+    if (!wallet || !name?.trim()) return { added: false, reason: 'Invalid wallet or name.' };
+
+    const cleanName = name.trim();
+    const cleanPhone = phone.replace(/\s+/g, '').toLowerCase();
+    const cleanUsername = username.replace(/^@/, '').trim().toLowerCase();
+    const cleanEmail = email.trim().toLowerCase();
+
+    const existingList =
+      wallet.type === 'Family' ? wallet.members || [] : wallet.collaborators || [];
+    const isDuplicate = existingList.some((m) => {
+      const mPhone = (m.phone || '').replace(/\s+/g, '').toLowerCase();
+      const mUser = (m.username || '').replace(/^@/, '').trim().toLowerCase();
+      const mEmail = (m.email || '').trim().toLowerCase();
+      return (
+        (cleanPhone && mPhone && mPhone === cleanPhone) ||
+        (cleanUsername && mUser && mUser === cleanUsername) ||
+        (cleanEmail && mEmail && mEmail === cleanEmail) ||
+        m.name.trim().toLowerCase() === cleanName.toLowerCase()
+      );
+    });
+
+    if (isDuplicate) {
+      notify(`${cleanName} is already a member of "${wallet.name}".`, 'warning');
+      return { added: false, reason: 'Already a member.' };
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    setState((prev) => ({
+      ...prev,
+      wallets: prev.wallets.map((w) => {
+        if (w.id !== walletId) return w;
+        if (w.type === 'Family') {
+          return {
+            ...w,
+            members: [
+              ...(w.members || []),
+              {
+                id: `fm-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                name: cleanName,
+                username: username.trim(),
+                phone: phone.trim(),
+                email: email.trim(),
+                role: role || 'Viewer',
+                monthlyAllocation: Number(monthlyAllocation) || 0,
+                spent: 0,
+                limit: Number(limit) || Number(monthlyAllocation) || 0,
+                category: category || 'General',
+              },
+            ],
+          };
+        }
+        return {
+          ...w,
+          collaborators: [
+            ...(w.collaborators || []),
+            {
+              id: `col-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+              name: cleanName,
+              username: username.trim(),
+              phone: phone.trim(),
+              email: email.trim() || `${cleanName.toLowerCase().replace(/\s+/g, '.')}@moneyai.in`,
+              role: role || 'Editor',
+              contributed: 0,
+              pending: 0,
+            },
+          ],
+        };
+      }),
+      collaboratorActivity: [
+        {
+          id: `ca-${Date.now()}`,
+          walletName: wallet.name,
+          actor: state.user.name,
+          action: `Added ${cleanName} (${role}) to "${wallet.name}"`,
+          date: today,
+        },
+        ...prev.collaboratorActivity,
+      ],
+    }));
+
+    notify(`Added ${cleanName} to "${wallet.name}".`, 'success');
+    return { added: true };
+  };
+
   // Collaborator actions
-  const inviteCollaborator = ({ walletId, name, email, role }) => {
+  const inviteCollaborator = ({
+    walletId,
+    name,
+    email,
+    role,
+    note = '',
+    deliveryStatus = 'demo_queued',
+  }) => {
     const wallet = state.wallets.find((w) => w.id === walletId);
     if (!wallet) return;
     const today = new Date().toISOString().split('T')[0];
+    const cleanEmail = email.trim();
+    const displayName = name?.trim() || cleanEmail.split('@')[0];
     const invite = {
       id: `inv-${Date.now()}`,
       walletId,
       walletName: wallet.name,
-      name: name.trim(),
-      email: email.trim(),
+      name: displayName,
+      email: cleanEmail,
       role: role || 'Editor',
+      note: note.trim(),
+      deliveryStatus,
       sentAt: today,
     };
     setState((prev) => ({
@@ -957,13 +1066,18 @@ export function WalletProvider({ children }) {
           id: `ca-${Date.now()}`,
           walletName: wallet.name,
           actor: state.user.name,
-          action: `Invited ${invite.name} as ${invite.role}`,
+          action: `Sent ${deliveryStatus === 'email_sent' ? 'email' : 'demo'} invite to ${invite.email} (${invite.role})`,
           date: today,
         },
         ...prev.collaboratorActivity,
       ],
     }));
-    notify(`Sent demo invite to ${invite.name} for "${wallet.name}".`, 'success');
+    notify(
+      deliveryStatus === 'email_sent'
+        ? `Email invite sent to ${invite.email} for "${wallet.name}".`
+        : `Invite queued for ${invite.email} (Demo mode — add EmailJS keys in Settings for real email).`,
+      'success'
+    );
   };
 
   const acceptInviteDemo = (inviteId) => {
@@ -973,24 +1087,41 @@ export function WalletProvider({ children }) {
     setState((prev) => ({
       ...prev,
       pendingInvites: prev.pendingInvites.filter((i) => i.id !== inviteId),
-      wallets: prev.wallets.map((w) =>
-        w.id === invite.walletId
-          ? {
-              ...w,
-              collaborators: [
-                ...(w.collaborators || []),
-                {
-                  id: `col-${Date.now()}`,
-                  name: invite.name,
-                  email: invite.email,
-                  role: invite.role,
-                  contributed: 0,
-                  pending: 2000,
-                },
-              ],
-            }
-          : w
-      ),
+      wallets: prev.wallets.map((w) => {
+        if (w.id !== invite.walletId) return w;
+        if (w.type === 'Family') {
+          return {
+            ...w,
+            members: [
+              ...(w.members || []),
+              {
+                id: `fm-${Date.now()}`,
+                name: invite.name,
+                email: invite.email,
+                role: invite.role,
+                monthlyAllocation: 2000,
+                spent: 0,
+                limit: 2500,
+                category: 'General',
+              },
+            ],
+          };
+        }
+        return {
+          ...w,
+          collaborators: [
+            ...(w.collaborators || []),
+            {
+              id: `col-${Date.now()}`,
+              name: invite.name,
+              email: invite.email,
+              role: invite.role,
+              contributed: 0,
+              pending: w.type === 'Collaborative' ? 2000 : 0,
+            },
+          ],
+        };
+      }),
       collaboratorActivity: [
         {
           id: `ca-${Date.now()}`,
@@ -1312,6 +1443,7 @@ export function WalletProvider({ children }) {
     addFamilyMember,
     allocateFamilyMember,
     recordFamilyExpense,
+    addMemberToWallet,
     inviteCollaborator,
     acceptInviteDemo,
     cancelInvite,
